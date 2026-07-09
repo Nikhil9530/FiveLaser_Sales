@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Five Laser Cut — Sales Standing (Director Dashboard)</title>
+<script src="xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#eef1f6; --panel:#ffffff; --ink:#0f1b2d; --muted:#64748b; --line:#e4e9f2;
+    --accent:#1d4ed8; --accent-soft:#dbeafe;
+    --green:#15803d; --green-soft:#dcfce7;
+    --amber:#b45309; --amber-soft:#fef3c7;
+    --red:#b91c1c; --red-soft:#fee2e2;
+    --teal:#0d9488; --purple:#7c3aed; --slate:#475569;
+    --shadow:0 1px 3px rgba(16,24,40,.07),0 1px 2px rgba(16,24,40,.04);
+    --shadow-lg:0 4px 16px rgba(16,24,40,.08);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;}
+
+  header{background:linear-gradient(180deg,#ffffff,#fbfcfe);border-bottom:1px solid var(--line);
+    padding:14px 26px;position:sticky;top:0;z-index:30;box-shadow:var(--shadow);}
+  .head-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+  .brand h1{font-size:17px;margin:0;letter-spacing:.2px;}
+  .brand span{font-size:12px;color:var(--muted);}
+  .head-meta{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap;align-items:center;}
+  .meta-chip{font-size:12px;color:var(--slate);background:var(--bg);border:1px solid var(--line);padding:6px 12px;border-radius:8px;}
+  .meta-chip b{color:var(--ink);}
+  .btn{background:var(--accent);color:#fff;border:none;padding:9px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px;}
+  .btn:hover{background:#1e40af;}
+  .btn.ghost{background:var(--bg);color:var(--slate);border:1px solid var(--line);}
+  .btn.ghost:hover{background:#e6ebf3;}
+
+  nav.tabs{display:flex;gap:2px;padding:0 26px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;}
+  .tab{padding:12px 18px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;user-select:none;white-space:nowrap;}
+  .tab:hover{color:var(--ink);}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+  main{padding:22px 26px 60px;max-width:1600px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;animation:fade .2s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px;}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden;}
+  .kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent);}
+  .kpi.green::before{background:var(--green);} .kpi.amber::before{background:var(--amber);}
+  .kpi.red::before{background:var(--red);} .kpi.teal::before{background:var(--teal);} .kpi.purple::before{background:var(--purple);}
+  .kpi .lbl{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:700;}
+  .kpi .val{font-size:26px;font-weight:800;margin-top:6px;letter-spacing:-.5px;}
+  .kpi .sub{font-size:12px;color:var(--muted);margin-top:3px;}
+  .kpi.green .val{color:var(--green);} .kpi.amber .val{color:var(--amber);} .kpi.red .val{color:var(--red);} .kpi.teal .val{color:var(--teal);} .kpi.purple .val{color:var(--purple);}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:22px;overflow:hidden;}
+  .panel-head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .panel-head h2{font-size:15px;margin:0;}
+  .panel-head .desc{font-size:12px;color:var(--muted);}
+  .panel-head .spacer{margin-left:auto;}
+  .panel-pad{padding:18px;}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  thead th{background:#f6f8fc;text-align:left;padding:10px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;cursor:pointer;user-select:none;}
+  thead th.num{text-align:right;}
+  tbody td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  tbody td.num{text-align:right;font-variant-numeric:tabular-nums;}
+  tbody tr:hover{background:#f8fbff;}
+  tbody tr:last-child td{border-bottom:none;}
+  tfoot td{padding:11px 12px;font-weight:800;background:#f6f8fc;border-top:2px solid var(--line);}
+  tfoot td.num{text-align:right;font-variant-numeric:tabular-nums;}
+  .cust{font-weight:700;}
+  .sub2{color:var(--muted);font-size:12px;}
+  .mono{font-variant-numeric:tabular-nums;}
+
+  .owner-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;background:var(--accent-soft);color:var(--accent);white-space:nowrap;}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;}
+  .badge.ok{background:var(--green-soft);color:var(--green);}
+  .badge.warn{background:var(--amber-soft);color:var(--amber);}
+  .badge.risk{background:var(--red-soft);color:var(--red);}
+  .badge.na{background:#eef2f8;color:var(--muted);}
+  .badge.done{background:var(--green-soft);color:var(--green);}
+  .badge.over{background:var(--red-soft);color:var(--red);}
+  .badge.soon{background:var(--amber-soft);color:var(--amber);}
+  .badge.track{background:var(--accent-soft);color:var(--accent);}
+
+  .prog{display:flex;align-items:center;gap:8px;min-width:130px;}
+  .bar{flex:1;height:8px;background:#eef2f8;border-radius:6px;overflow:hidden;min-width:70px;}
+  .bar>span{display:block;height:100%;border-radius:6px;background:var(--accent);}
+  .bar.g>span{background:var(--green);} .bar.a>span{background:var(--amber);} .bar.r>span{background:var(--red);}
+  .pct{font-size:11.5px;color:var(--slate);width:38px;text-align:right;font-variant-numeric:tabular-nums;}
+
+  .cols2{display:grid;grid-template-columns:1fr 1fr;gap:22px;}
+  .cols3{display:grid;grid-template-columns:2fr 1fr;gap:22px;}
+  @media(max-width:1050px){.cols2,.cols3{grid-template-columns:1fr;}}
+
+  .chart-row{display:flex;align-items:center;gap:10px;margin:8px 0;}
+  .chart-row .cl{width:170px;font-size:12.5px;color:var(--slate);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .chart-row .cb{flex:1;height:22px;background:#eef2f8;border-radius:5px;overflow:hidden;position:relative;}
+  .chart-row .cb>span{display:block;height:100%;background:var(--accent);border-radius:5px;}
+  .chart-row .cv{font-size:11.5px;font-weight:700;color:var(--slate);width:88px;text-align:left;font-variant-numeric:tabular-nums;}
+
+  .empty{padding:40px;text-align:center;color:var(--muted);}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:44px;text-align:center;color:var(--muted);background:var(--panel);cursor:pointer;transition:.15s;}
+  .drop.hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);}
+  .drop h3{margin:0 0 6px;color:var(--ink);font-size:16px;}
+  #fileInput{display:none;}
+  .filter-input,select.filter-input{border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:13px;background:var(--panel);min-width:180px;}
+  .footer-note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:10px;}
+  .risklist{margin:0;padding:0;list-style:none;}
+  .risklist li{padding:10px 0;border-bottom:1px dashed var(--line);display:flex;gap:12px;align-items:flex-start;font-size:13px;}
+  .risklist li:last-child{border-bottom:none;}
+  .risklist .rc{font-weight:700;min-width:150px;}
+
+  /* ---- forecast + top-items additions ---- */
+  .rank{display:inline-flex;align-items:center;justify-content:center;width:26px;height:24px;border-radius:7px;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;}
+  .rank.r1{background:#fef3c7;color:#b45309;} .rank.r2{background:#e2e8f0;color:#475569;} .rank.r3{background:#ffedd5;color:#c2410c;}
+  .fmeter{margin:26px 0 8px;}
+  .fmeter .track{position:relative;height:30px;background:#eef2f8;border-radius:8px;overflow:visible;}
+  .fmeter .seg{position:absolute;top:0;bottom:0;left:0;border-radius:8px 0 0 8px;}
+  .fmeter .seg.sold{background:var(--green);z-index:2;}
+  .fmeter .seg.proj{background:repeating-linear-gradient(45deg,#dbeafe,#dbeafe 7px,#c7d7fe 7px,#c7d7fe 14px);border-radius:0;z-index:1;}
+  .fmeter .tick{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink);z-index:3;}
+  .fmeter .tick b{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--ink);white-space:nowrap;font-weight:800;}
+  .fstats{display:flex;gap:26px;flex-wrap:wrap;margin-top:16px;}
+  .fstat{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;font-weight:700;}
+  .fstat b{display:block;font-size:17px;color:var(--ink);margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.3px;text-transform:none;}
+  .fstat .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle;}
+  .legend-note{font-size:11.5px;color:var(--muted);margin-top:14px;border-top:1px dashed var(--line);padding-top:10px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-row">
+    <div class="brand">
+      <h1>FIVE LASER CUT METAL TECHNOLOGY PVT. LTD.</h1>
+      <span>Sales Standing · Director Dashboard</span>
+    </div>
+    <div class="head-meta">
+      <div class="meta-chip">As of: <b id="mDate">—</b></div>
+      <div class="meta-chip">Source: <b id="mSrc">— sheets 2 &amp; 3</b></div>
+      <div class="meta-chip" id="mAuto" title="Auto-loads latest.xlsx from the hosted folder">Auto: <b>off</b></div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+      <button class="btn ghost" id="clearBtn">Clear</button>
+      <button class="btn" id="uploadBtn">⬆ Upload Sales Plan</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <div class="tab active" data-view="exec">Executive Summary</div>
+  <div class="tab" data-view="forecast">📈 Sales Forecast</div>
+  <div class="tab" data-view="topitems">🏆 Top Value Items</div>
+  <div class="tab" data-view="standing">Customer Standing</div>
+  <div class="tab" data-view="owner">By Owner</div>
+  <div class="tab" data-view="orders">Order Detail</div>
+  <div class="tab" data-view="delivery">Delivery Schedule</div>
+</nav>
+
+<main>
+  <section class="view active" id="exec">
+    <div id="noData" class="drop" style="margin-bottom:22px;">
+      <h3>No data loaded</h3>
+      <p>Click <b>Upload Sales Plan</b> (or drop <code>SALES PLAN-JULY.xlsx</code> here).<br>
+      Reads sheet&nbsp;2 (<b>Summary 1</b> — customer standing) &amp; sheet&nbsp;3 (<b>MAIN FILE</b> — part-level orders). Sheet 1 is ignored.</p>
+    </div>
+    <div class="kpis" id="execKpis"></div>
+    <div class="cols3">
+      <div class="panel">
+        <div class="panel-head"><h2>Customer Standing — Order Value vs Sold</h2><span class="desc">Order book by customer, green = sold to date</span></div>
+        <div class="panel-pad" id="custChart"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Order Book by Owner</h2><span class="desc">Responsibility split</span></div>
+        <div class="panel-pad" id="ownerChart"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>⚠ Risk &amp; Loss Flags</h2><span class="desc">Non-OK remarks from customer standing + material shortages</span></div>
+      <div class="panel-pad"><ul class="risklist" id="riskList"></ul></div>
+    </div>
+  </section>
+
+  <section class="view" id="forecast">
+    <div class="kpis" id="fcKpis"></div>
+    <div class="panel">
+      <div class="panel-head"><h2>Month-End Forecast — Sold vs Projected vs Plan</h2><span class="desc">Run-rate projection from sales achieved so far this month</span></div>
+      <div class="panel-pad">
+        <div class="fmeter" id="fcMeter"></div>
+        <div class="fstats" id="fcStats"></div>
+        <div class="legend-note" id="fcNote"></div>
+      </div>
+    </div>
+    <div class="cols3">
+      <div class="panel">
+        <div class="panel-head"><h2>Forecast by Customer</h2><span class="desc">Projected month-end sales vs plan at current pace</span></div>
+        <div class="panel-body" style="overflow-x:auto;"><table id="fcTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Expected Dispatch by Delivery Week</h2><span class="desc">Pending order value scheduled ahead</span></div>
+        <div class="panel-pad" id="fcWeekChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="topitems">
+    <div class="kpis" id="tiKpis"></div>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>🏆 Top 10 High-Value Items</h2>
+        <span class="desc">Ranked by order (plan) value · filter by customer</span>
+        <div class="spacer"></div>
+        <select class="filter-input" id="tiCust"></select>
+      </div>
+      <div class="panel-body" style="overflow-x:auto;"><table id="tiTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Top Item per Customer</h2><span class="desc">Each customer's single highest-value part &amp; its share of their order book</span></div>
+      <div class="panel-body" style="overflow-x:auto;"><table id="tiCustTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="standing">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Customer Standing (the real numbers)</h2>
+        <span class="desc">From sheet 2 · Summary 1</span>
+        <div class="spacer"></div>
+        <input class="filter-input" id="stFilter" placeholder="Search customer / owner…">
+      </div>
+      <div class="panel-body" style="overflow-x:auto;"><table id="stTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="owner">
+    <div class="kpis" id="ownerKpis"></div>
+    <div class="panel">
+      <div class="panel-head"><h2>Owner Accountability</h2><span class="desc">Portfolio value, realised sales, pending &amp; required daily rate per responsible person</span></div>
+      <div class="panel-body" style="overflow-x:auto;"><table id="ownerTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="orders">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Order Detail — Line Items</h2>
+        <span class="desc">From sheet 3 · MAIN FILE</span>
+        <div class="spacer"></div>
+        <select class="filter-input" id="odCust"></select>
+        <select class="filter-input" id="odCat"></select>
+        <input class="filter-input" id="odFilter" placeholder="Search part no / name…">
+      </div>
+      <div class="panel-body" style="overflow-x:auto;"><table id="odTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="delivery">
+    <div class="kpis" id="delKpis"></div>
+    <div class="cols2">
+      <div class="panel">
+        <div class="panel-head"><h2>⚠ Overdue Deliveries</h2><span class="desc">Delivery date passed, balance pending</span></div>
+        <div class="panel-body" style="overflow-x:auto;"><table id="overdueTable"><thead></thead><tbody></tbody></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>📅 Due in Next 7 Days</h2><span class="desc">Upcoming dispatch commitments</span></div>
+        <div class="panel-body" style="overflow-x:auto;"><table id="soonTable"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Dispatch Value at Risk by Date</h2><span class="desc">Pending order value grouped by delivery date</span></div>
+      <div class="panel-pad" id="delChart"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>🧱 Material / RM Shortages</h2><span class="desc">Non-date remarks flagged on parts (RM required, bush, etc.)</span></div>
+      <div class="panel-pad"><ul class="risklist" id="matList"></ul></div>
+    </div>
+  </section>
+
+  <div class="footer-note">Offline director dashboard · data stays in this browser · re-upload the sales plan daily to refresh. Sheet 1 intentionally ignored.</div>
+</main>
+
+<script>
+/* ===== Five Laser Cut — Sales Director Dashboard (offline) ===== */
+const MONTHS={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+const STORE_KEY='flc_sales_dashboard_v1';
+let STATE=null;
+let stSort={col:'plan',dir:-1}, odSort={col:'plan',dir:-1}, ownerSort={col:'plan',dir:-1};
+
+/* ---- helpers ---- */
+const $=s=>document.querySelector(s);
+function num(v){if(v==null||v==='')return 0;if(typeof v==='number')return v;const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n;}
+function normYear(y){y=+y;return y<100?(y<70?2000+y:1900+y):y;}
+function excelSerial(n){return new Date(Math.round((n-25569)*86400*1000));}
+function parseDate(v){
+  if(v==null||v==='')return null;
+  if(v instanceof Date&&!isNaN(v))return new Date(v.getFullYear(),v.getMonth(),v.getDate());
+  if(typeof v==='number'){if(v>20000&&v<80000)return excelSerial(v);return null;}
+  const s=String(v).trim();if(!s)return null;
+  let m=s.match(/^(\d{1,2})[-\/ ]([A-Za-z]{3,})[-\/ ]?(\d{2,4})?/);
+  if(m){const d=+m[1],mo=MONTHS[m[2].slice(0,3).toLowerCase()],y=m[3]?normYear(m[3]):2026;if(mo!=null)return new Date(y,mo,d);}
+  m=s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2,4})/);
+  if(m)return new Date(normYear(m[3]),+m[2]-1,+m[1]);
+  m=s.match(/^([A-Za-z]{3,})[-\/ ](\d{1,2})[-\/ ]?(\d{2,4})?/);
+  if(m){const mo=MONTHS[m[1].slice(0,3).toLowerCase()],d=+m[2],y=m[3]?normYear(m[3]):2026;if(mo!=null)return new Date(y,mo,d);}
+  return null;
+}
+function fmtShort(d){return d?d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'}):'—';}
+function fmtLong(d){return d?d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'—';}
+function daysBetween(a,b){return Math.round((a-b)/86400000);}
+/* Indian currency */
+function inr(n){n=+n||0;const neg=n<0;n=Math.abs(n);let s;
+  if(n>=1e7)s='₹'+(n/1e7).toFixed(2)+' Cr';
+  else if(n>=1e5)s='₹'+(n/1e5).toFixed(2)+' L';
+  else s='₹'+Math.round(n).toLocaleString('en-IN');
+  return(neg?'-':'')+s;}
+function inrFull(n){return'₹'+Math.round(+n||0).toLocaleString('en-IN');}
+function pctOf(a,b){return b>0?Math.round(a/b*100):0;}
+
+/* ---- parse ---- */
+function parseWorkbook(buf){
+  const wb=XLSX.read(buf,{type:'array',cellDates:true});
+  if(wb.SheetNames.length<3)throw new Error('Expected 3 sheets (found '+wb.SheetNames.length+'). Need sheet 2 (Summary 1) & sheet 3 (MAIN FILE).');
+  const s2=wb.Sheets[wb.SheetNames[1]];   // 2nd sheet
+  const s3=wb.Sheets[wb.SheetNames[2]];   // 3rd sheet
+  const g2=XLSX.utils.sheet_to_json(s2,{header:1,raw:true,defval:''});
+  const g3=XLSX.utils.sheet_to_json(s3,{header:1,raw:true,defval:''});
+
+  /* ---- Summary 1 (customer standing) ---- */
+  let h2=-1;
+  for(let r=0;r<g2.length;r++){const up=g2[r].map(x=>String(x).trim().toLowerCase());
+    if(up.some(x=>x.includes('customer'))&&up.some(x=>x.includes('sale value plan'))){h2=r;break;}}
+  if(h2<0)throw new Error("Couldn't find header in Summary 1.");
+  const H2=g2[h2].map(x=>String(x).trim().toLowerCase());
+  const f2=re=>H2.findIndex(x=>re.test(x));
+  const c={cust:f2(/customer/),plan:f2(/sale value plan/),resp:f2(/responsib/),sold:f2(/sale till date/),
+    pplan:f2(/production plan value/),pval:f2(/production value till/),pend:f2(/production pending/),
+    ask:f2(/asking/),rem:f2(/remark/)};
+  const customers=[];
+  for(let r=h2+1;r<g2.length;r++){const row=g2[r];const name=String(row[c.cust]||'').trim();
+    if(!name)continue;
+    const plan=num(row[c.plan]);if(!plan&&!num(row[c.pend]))continue;
+    customers.push({cust:name,plan,resp:String(row[c.resp]||'').trim()||'—',
+      sold:num(row[c.sold]),pplan:num(row[c.pplan]),pval:num(row[c.pval]),
+      pend:num(row[c.pend]),ask:num(row[c.ask]),rem:String(row[c.rem]||'').trim()});}
+
+  /* ---- MAIN FILE (line items) ---- */
+  let h3=-1;
+  for(let r=0;r<Math.min(6,g3.length);r++){const up=g3[r].map(x=>String(x).trim().toLowerCase());
+    if(up.some(x=>x.includes('customer'))&&up.some(x=>x.includes('part'))){h3=r;break;}}
+  if(h3<0)h3=1;
+  const H3=g3[h3].map(x=>String(x).trim().toLowerCase());
+  const f3=re=>H3.findIndex(x=>re.test(x));
+  const m={cust:f3(/customer/),pno:f3(/part number/),pname:f3(/part name/),cat:f3(/^category/),
+    price:f3(/unit price/),sch:f3(/sch\.?\s*qty/),disp:f3(/dispatched/),bal:f3(/^balance/),
+    plan:f3(/sale value plan/),basic:f3(/sale value basic/),pval:f3(/^production value/),
+    rem:H3.findIndex(x=>x==='remark')};
+  if(m.rem<0)m.rem=f3(/^remark$/);
+  const lines=[];
+  for(let r=h3+1;r<g3.length;r++){const row=g3[r];const cust=String(row[m.cust]||'').trim();
+    if(!cust)continue;
+    const sch=num(row[m.sch]),disp=num(row[m.disp]);
+    let bal=m.bal>=0&&row[m.bal]!==''?num(row[m.bal]):Math.max(0,sch-disp);
+    const plan=num(row[m.plan]),basic=num(row[m.basic]);
+    const remRaw=row[m.rem];
+    const ddate=parseDate(remRaw);
+    const note=ddate?'':String(remRaw||'').trim();
+    lines.push({cust,pno:String(row[m.pno]||'').trim(),pname:String(row[m.pname]||'').trim(),
+      cat:String(row[m.cat]||'').trim()||'—',sch,disp,bal,plan,basic,
+      pending:Math.max(0,plan-basic),ddate,note,
+      done:sch>0&&bal<=0});}
+
+  return{customers,lines,loadedAt:new Date().toISOString(),
+    sheetNames:[wb.SheetNames[1],wb.SheetNames[2]]};
+}
+
+/* ---- owner aggregation ---- */
+function ownerAgg(customers){
+  const map={};
+  customers.forEach(c=>{const k=c.resp.toUpperCase().trim()||'—';
+    if(!map[k])map[k]={owner:c.resp.trim()||'—',plan:0,sold:0,pval:0,pend:0,ask:0,custs:[]};
+    const o=map[k];o.plan+=c.plan;o.sold+=c.sold;o.pval+=c.pval;o.pend+=c.pend;o.ask+=c.ask;o.custs.push(c.cust);});
+  return Object.values(map);
+}
+
+/* ---- render ---- */
+function render(){
+  if(!STATE){$('#noData').style.display='block';return;}
+  $('#noData').style.display='none';
+  const ref=new Date(2026,6,9); // today reference; updated below to actual today
+  const now=new Date();STATE.ref=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  $('#mDate').textContent=fmtLong(STATE.ref);
+  $('#mSrc').textContent=STATE.sheetNames.join(' + ');
+  renderExec();renderForecast();renderTopItems();renderStanding();renderOwner();renderOrders();renderDelivery();
+}
+
+function kpiCards(target,cards){
+  $(target).innerHTML=cards.map(c=>`<div class="kpi ${c.cls||''}"><div class="lbl">${c.lbl}</div><div class="val">${c.val}</div><div class="sub">${c.sub||''}</div></div>`).join('');
+}
+
+function renderExec(){
+  const S=STATE,C=S.customers;
+  const plan=C.reduce((a,x)=>a+x.plan,0);
+  const sold=C.reduce((a,x)=>a+x.sold,0);
+  const pval=C.reduce((a,x)=>a+x.pval,0);
+  const pend=C.reduce((a,x)=>a+x.pend,0);
+  const ask=C.reduce((a,x)=>a+x.ask,0);
+  const parts=S.lines.length;
+  const sch=S.lines.reduce((a,l)=>a+l.sch,0), disp=S.lines.reduce((a,l)=>a+l.disp,0);
+  kpiCards('#execKpis',[
+    {lbl:'Order Book Value',val:inr(plan),sub:C.length+' customers · '+parts+' parts',cls:''},
+    {lbl:'Sold Till Date',val:inr(sold),sub:pctOf(sold,plan)+'% of order book',cls:'green'},
+    {lbl:'Production Value',val:inr(pval),sub:pctOf(pval,plan)+'% produced',cls:'teal'},
+    {lbl:'Pending Value',val:inr(pend),sub:'to produce & dispatch',cls:'amber'},
+    {lbl:'Asking Rate / Day',val:inr(ask),sub:'required daily output',cls:'purple'},
+    {lbl:'Units Dispatched',val:disp.toLocaleString('en-IN'),sub:'of '+sch.toLocaleString('en-IN')+' scheduled',cls:'red'},
+  ]);
+  // customer chart (order value vs sold)
+  const rows=C.slice().sort((a,b)=>b.plan-a.plan);
+  const max=Math.max(1,...rows.map(r=>r.plan));
+  $('#custChart').innerHTML=rows.map(r=>{
+    const w=Math.max(3,Math.round(r.plan/max*100)), sw=r.plan>0?Math.round(r.sold/r.plan*100):0;
+    return `<div class="chart-row"><div class="cl" title="${r.cust}">${r.cust}</div>
+      <div class="cb"><span style="width:${w}%;background:linear-gradient(90deg,var(--green) ${sw}%, var(--accent) ${sw}%)"></span></div>
+      <div class="cv">${inr(r.plan)}</div></div>`;}).join('');
+  // owner chart
+  const O=ownerAgg(C).sort((a,b)=>b.plan-a.plan);
+  const omax=Math.max(1,...O.map(o=>o.plan));
+  $('#ownerChart').innerHTML=O.map(o=>{const w=Math.max(4,Math.round(o.plan/omax*100));
+    return `<div class="chart-row"><div class="cl">${o.owner}</div>
+      <div class="cb"><span style="width:${w}%"></span></div><div class="cv">${inr(o.plan)}</div></div>`;}).join('');
+  // risk flags
+  const risks=C.filter(c=>c.rem&&!/^ok$/i.test(c.rem));
+  $('#riskList').innerHTML=risks.length?risks.map(c=>
+    `<li><span class="rc">${c.cust}</span><span><span class="badge risk">Risk</span> ${c.rem}</span></li>`).join('')
+    :'<li class="sub2">No open risk remarks — all customers marked OK.</li>';
+}
+
+function sortRows(list,sort){const d=sort.dir;return list.slice().sort((a,b)=>{
+  let av=a[sort.col],bv=b[sort.col];
+  if(typeof av==='string'){av=av.toLowerCase();bv=(bv||'').toLowerCase();}
+  else{av=+av||0;bv=+bv||0;}
+  if(av<bv)return-1*d;if(av>bv)return 1*d;return 0;});}
+function wireSort(sel,get,set){document.querySelectorAll(sel+' thead th[data-sort]').forEach(th=>{
+  th.onclick=()=>{const col=th.dataset.sort,cur=get();set({col,dir:cur.col===col?-cur.dir:(typeof STATE.customers[0]?.[col]==='string'?1:-1)});};});}
+
+function renderStanding(){
+  const S=STATE;const q=($('#stFilter').value||'').toLowerCase();
+  let L=S.customers.filter(c=>!q||c.cust.toLowerCase().includes(q)||c.resp.toLowerCase().includes(q));
+  L=sortRows(L,stSort);
+  $('#stTable thead').innerHTML=`<tr>
+    <th data-sort="cust">Customer</th><th data-sort="resp">Owner</th>
+    <th class="num" data-sort="plan">Order Value</th>
+    <th class="num" data-sort="sold">Sold Till Date</th>
+    <th data-sort="sold">Sold %</th>
+    <th class="num" data-sort="pval">Prod. Value</th>
+    <th class="num" data-sort="pend">Pending</th>
+    <th class="num" data-sort="ask">Asking/Day</th>
+    <th data-sort="rem">Remarks</th></tr>`;
+  $('#stTable tbody').innerHTML=L.map(c=>{
+    const sp=pctOf(c.sold,c.plan);const bcls=sp>=100?'g':sp>0?'a':'r';
+    const rem=c.rem&&!/^ok$/i.test(c.rem)?`<span class="badge risk">${c.rem}</span>`:(/^ok$/i.test(c.rem)?'<span class="badge ok">OK</span>':'<span class="sub2">—</span>');
+    return `<tr>
+      <td class="cust">${c.cust}</td><td><span class="owner-tag">${c.resp}</span></td>
+      <td class="num">${inr(c.plan)}</td>
+      <td class="num">${inr(c.sold)}</td>
+      <td><div class="prog"><div class="bar ${bcls}"><span style="width:${sp}%"></span></div><div class="pct">${sp}%</div></div></td>
+      <td class="num">${inr(c.pval)}</td>
+      <td class="num" style="color:var(--amber);font-weight:700">${inr(c.pend)}</td>
+      <td class="num">${inr(c.ask)}</td>
+      <td>${rem}</td></tr>`;}).join('')||'<tr><td colspan="9" class="empty">No customers match.</td></tr>';
+  const t=(k)=>L.reduce((a,c)=>a+c[k],0);
+  $('#stTable tfoot').innerHTML=`<tr><td>TOTAL</td><td>${L.length} customers</td>
+    <td class="num">${inr(t('plan'))}</td><td class="num">${inr(t('sold'))}</td>
+    <td class="num">${pctOf(t('sold'),t('plan'))}%</td><td class="num">${inr(t('pval'))}</td>
+    <td class="num">${inr(t('pend'))}</td><td class="num">${inr(t('ask'))}</td><td></td></tr>`;
+  wireSort('#stTable',()=>stSort,s=>{stSort=s;renderStanding();});
+}
+
+function renderOwner(){
+  const O=ownerAgg(STATE.customers);
+  const plan=O.reduce((a,o)=>a+o.plan,0);
+  kpiCards('#ownerKpis',[
+    {lbl:'Owners',val:O.length,sub:'responsible persons',cls:''},
+    {lbl:'Largest Portfolio',val:O.slice().sort((a,b)=>b.plan-a.plan)[0]?.owner||'—',sub:inr(Math.max(...O.map(o=>o.plan))),cls:'purple'},
+    {lbl:'Highest Pending',val:O.slice().sort((a,b)=>b.pend-a.pend)[0]?.owner||'—',sub:inr(Math.max(...O.map(o=>o.pend))),cls:'amber'},
+    {lbl:'Total Asking/Day',val:inr(O.reduce((a,o)=>a+o.ask,0)),sub:'combined required rate',cls:'red'},
+  ]);
+  let L=sortRows(O,ownerSort);
+  $('#ownerTable thead').innerHTML=`<tr><th data-sort="owner">Owner</th><th>Customers</th>
+    <th class="num" data-sort="plan">Order Value</th><th class="num" data-sort="sold">Sold</th>
+    <th data-sort="sold">Sold %</th><th class="num" data-sort="pend">Pending</th>
+    <th class="num" data-sort="ask">Asking/Day</th></tr>`;
+  $('#ownerTable tbody').innerHTML=L.map(o=>{const sp=pctOf(o.sold,o.plan);const bcls=sp>=100?'g':sp>0?'a':'r';
+    return `<tr><td class="cust">${o.owner}</td><td class="sub2">${o.custs.join(', ')}</td>
+      <td class="num">${inr(o.plan)}</td><td class="num">${inr(o.sold)}</td>
+      <td><div class="prog"><div class="bar ${bcls}"><span style="width:${sp}%"></span></div><div class="pct">${sp}%</div></div></td>
+      <td class="num" style="color:var(--amber);font-weight:700">${inr(o.pend)}</td>
+      <td class="num">${inr(o.ask)}</td></tr>`;}).join('');
+  $('#ownerTable tfoot').innerHTML=`<tr><td>TOTAL</td><td>${O.length} owners</td>
+    <td class="num">${inr(O.reduce((a,o)=>a+o.plan,0))}</td><td class="num">${inr(O.reduce((a,o)=>a+o.sold,0))}</td>
+    <td></td><td class="num">${inr(O.reduce((a,o)=>a+o.pend,0))}</td><td class="num">${inr(O.reduce((a,o)=>a+o.ask,0))}</td></tr>`;
+  wireSort('#ownerTable',()=>ownerSort,s=>{ownerSort=s;renderOwner();});
+}
+
+function renderOrders(){
+  const S=STATE;
+  // populate dropdowns once
+  if(!$('#odCust').dataset.filled){
+    const custs=[...new Set(S.lines.map(l=>l.cust))].sort();
+    $('#odCust').innerHTML='<option value="">All customers</option>'+custs.map(c=>`<option>${c}</option>`).join('');
+    const cats=[...new Set(S.lines.map(l=>l.cat))].sort();
+    $('#odCat').innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option>${c}</option>`).join('');
+    $('#odCust').dataset.filled='1';
+  }
+  const q=($('#odFilter').value||'').toLowerCase(),fc=$('#odCust').value,fcat=$('#odCat').value;
+  let L=S.lines.filter(l=>(!fc||l.cust===fc)&&(!fcat||l.cat===fcat)&&
+    (!q||l.pno.toLowerCase().includes(q)||l.pname.toLowerCase().includes(q)));
+  L=sortRows(L,odSort);
+  const shown=L.slice(0,400);
+  $('#odTable thead').innerHTML=`<tr><th data-sort="cust">Customer</th><th data-sort="pno">Part No</th>
+    <th data-sort="pname">Part Name</th><th data-sort="cat">Cat</th>
+    <th class="num" data-sort="sch">Sch</th><th class="num" data-sort="disp">Disp</th><th class="num" data-sort="bal">Bal</th>
+    <th class="num" data-sort="plan">Plan Value</th><th data-sort="ddate">Delivery</th><th>Status</th></tr>`;
+  $('#odTable tbody').innerHTML=shown.map(l=>{
+    let st;if(l.done)st='<span class="badge done">Done</span>';
+    else if(l.ddate&&daysBetween(l.ddate,S.ref)<0)st='<span class="badge over">Overdue</span>';
+    else if(l.ddate&&daysBetween(l.ddate,S.ref)<=7)st='<span class="badge soon">Due soon</span>';
+    else if(l.ddate)st='<span class="badge track">Scheduled</span>';
+    else st='<span class="badge na">No date</span>';
+    const dd=l.ddate?fmtShort(l.ddate):(l.note?`<span class="sub2" title="${l.note}">note</span>`:'—');
+    return `<tr><td class="cust">${l.cust}</td><td class="mono">${l.pno}</td>
+      <td>${l.pname}<div class="sub2">${l.note&&!l.ddate?l.note:''}</div></td><td>${l.cat}</td>
+      <td class="num">${l.sch||''}</td><td class="num">${l.disp||''}</td><td class="num">${l.bal||''}</td>
+      <td class="num">${inr(l.plan)}</td><td>${dd}</td><td>${st}</td></tr>`;}).join('')
+    ||'<tr><td colspan="10" class="empty">No line items match.</td></tr>';
+  const t=(k)=>L.reduce((a,l)=>a+l[k],0);
+  $('#odTable tfoot').innerHTML=`<tr><td colspan="4">${L.length} parts${L.length>400?' (showing 400)':''}</td>
+    <td class="num">${t('sch').toLocaleString('en-IN')}</td><td class="num">${t('disp').toLocaleString('en-IN')}</td>
+    <td class="num">${t('bal').toLocaleString('en-IN')}</td><td class="num">${inr(t('plan'))}</td><td colspan="2"></td></tr>`;
+  wireSort('#odTable',()=>odSort,s=>{odSort=s;renderOrders();});
+}
+$('#odCust') && ($('#odCust').onchange=()=>renderOrders());
+
+function renderDelivery(){
+  const S=STATE,ref=S.ref;
+  const dated=S.lines.filter(l=>l.ddate&&l.bal>0);
+  const overdue=dated.filter(l=>daysBetween(l.ddate,ref)<0).sort((a,b)=>a.ddate-b.ddate);
+  const soon=dated.filter(l=>{const d=daysBetween(l.ddate,ref);return d>=0&&d<=7;}).sort((a,b)=>a.ddate-b.ddate);
+  const overVal=overdue.reduce((a,l)=>a+l.pending,0);
+  const soonVal=soon.reduce((a,l)=>a+l.pending,0);
+  const noDate=S.lines.filter(l=>!l.ddate&&l.bal>0).length;
+  kpiCards('#delKpis',[
+    {lbl:'Overdue Parts',val:overdue.length,sub:inr(overVal)+' at risk',cls:'red'},
+    {lbl:'Due This Week',val:soon.length,sub:inr(soonVal)+' committed',cls:'amber'},
+    {lbl:'Scheduled (dated)',val:dated.length,sub:'parts with a delivery date',cls:'teal'},
+    {lbl:'No Delivery Date',val:noDate,sub:'pending parts, undated',cls:''},
+  ]);
+  const tbl=(list,empty)=>{if(!list.length)return{h:'<tr><th>Delivery</th><th>Customer / Part</th><th class="num">Bal</th><th class="num">Value</th></tr>',b:`<tr><td colspan="4" class="empty">${empty}</td></tr>`};
+    return{h:'<tr><th>Delivery</th><th>Customer / Part</th><th class="num">Bal</th><th class="num">Value</th></tr>',
+      b:list.slice(0,60).map(l=>{const over=daysBetween(l.ddate,ref)<0;
+        return `<tr><td><b class="${over?'':''}" style="color:${over?'var(--red)':'var(--amber)'}">${fmtShort(l.ddate)}</b></td>
+        <td><div class="cust">${l.cust}</div><div class="sub2">${l.pname||l.pno}</div></td>
+        <td class="num">${l.bal}</td><td class="num">${inr(l.pending)}</td></tr>`;}).join('')};};
+  const ov=tbl(overdue,'No overdue deliveries 🎉');$('#overdueTable thead').innerHTML=ov.h;$('#overdueTable tbody').innerHTML=ov.b;
+  const sn=tbl(soon,'Nothing due in 7 days.');$('#soonTable thead').innerHTML=sn.h;$('#soonTable tbody').innerHTML=sn.b;
+  // chart by date
+  const byDate={};dated.forEach(l=>{const k=l.ddate.getTime();if(!byDate[k])byDate[k]={date:l.ddate,val:0,over:daysBetween(l.ddate,ref)<0,soon:daysBetween(l.ddate,ref)>=0&&daysBetween(l.ddate,ref)<=7};byDate[k].val+=l.pending;});
+  const rows=Object.values(byDate).sort((a,b)=>a.date-b.date);const max=Math.max(1,...rows.map(r=>r.val));
+  $('#delChart').innerHTML=rows.length?rows.map(r=>{const w=Math.max(4,Math.round(r.val/max*100));
+    const bg=r.over?'var(--red)':r.soon?'var(--amber)':'var(--accent)';
+    return `<div class="chart-row"><div class="cl">${fmtShort(r.date)}</div>
+      <div class="cb"><span style="width:${w}%;background:${bg}"></span></div><div class="cv">${inr(r.val)}</div></div>`;}).join('')
+    :'<div class="empty">No dated deliveries.</div>';
+  // material shortages
+  const notes={};S.lines.forEach(l=>{if(l.note){const key=l.note.toUpperCase();(notes[key]=notes[key]||{note:l.note,custs:new Set(),n:0});notes[key].custs.add(l.cust);notes[key].n++;}});
+  const nl=Object.values(notes).sort((a,b)=>b.n-a.n);
+  $('#matList').innerHTML=nl.length?nl.map(x=>
+    `<li><span class="rc">${x.n}× </span><span><span class="badge warn">${[...x.custs].join(', ')}</span> ${x.note}</span></li>`).join('')
+    :'<li class="sub2">No material/RM flags.</li>';
+}
+
+/* ---- sales forecast ---- */
+function monthProgress(ref){
+  const y=ref.getFullYear(),m=ref.getMonth();
+  const daysInMonth=new Date(y,m+1,0).getDate();
+  const dayOfMonth=ref.getDate();
+  return{daysInMonth,dayOfMonth,daysLeft:daysInMonth-dayOfMonth,
+    frac:dayOfMonth/daysInMonth};
+}
+function renderForecast(){
+  const S=STATE,C=S.customers,ref=S.ref;
+  const mp=monthProgress(ref);
+  const plan=C.reduce((a,x)=>a+x.plan,0);
+  const sold=C.reduce((a,x)=>a+x.sold,0);
+  const pend=C.reduce((a,x)=>a+x.pend,0);
+  // run-rate: sales achieved so far this month, extrapolated over the full month
+  const dailyRate=mp.dayOfMonth>0?sold/mp.dayOfMonth:0;
+  const projected=Math.min(plan,Math.round(dailyRate*mp.daysInMonth));
+  const projGap=Math.max(0,plan-projected);      // expected shortfall vs plan
+  const projExtra=Math.max(0,projected-sold);     // still-to-come at current pace
+  const attain=pctOf(projected,plan);
+  const soldPct=pctOf(sold,plan);
+  kpiCards('#fcKpis',[
+    {lbl:'Days Elapsed',val:mp.dayOfMonth+' / '+mp.daysInMonth,sub:mp.daysLeft+' days left in month',cls:''},
+    {lbl:'Current Daily Rate',val:inr(dailyRate),sub:'avg sold per day so far',cls:'teal'},
+    {lbl:'Projected Month-End',val:inr(projected),sub:attain+'% of plan at this pace',cls:attain>=90?'green':attain>=70?'amber':'red'},
+    {lbl:'Forecast Shortfall',val:inr(projGap),sub:projGap>0?'gap vs plan at current pace':'on track to hit plan 🎉',cls:projGap>0?'red':'green'},
+    {lbl:'Required Rate/Day',val:inr(mp.daysLeft>0?Math.max(0,plan-sold)/mp.daysLeft:0),sub:'to still hit full plan',cls:'purple'},
+  ]);
+  // meter: plan is 100% width; sold (green) + projected-extra (hatched) + ticks
+  const soldW=Math.min(100,pctOf(sold,plan)), projW=Math.min(100-soldW,pctOf(projExtra,plan));
+  $('#fcMeter').innerHTML=`<div class="track">
+    <div class="seg sold" style="width:${soldW}%"></div>
+    <div class="seg proj" style="left:${soldW}%;width:${projW}%"></div>
+    <div class="tick" style="left:${Math.min(100,attain)}%"><b>Forecast ${attain}%</b></div>
+    <div class="tick" style="left:100%;background:var(--muted)"><b style="color:var(--muted)">Plan</b></div>
+  </div>`;
+  $('#fcStats').innerHTML=`
+    <div class="fstat"><span class="dot" style="background:var(--green)"></span>Sold so far<b>${inr(sold)}</b></div>
+    <div class="fstat"><span class="dot" style="background:#c7d7fe"></span>Projected to come<b>${inr(projExtra)}</b></div>
+    <div class="fstat"><span class="dot" style="background:#eef2f8"></span>Forecast gap<b>${inr(projGap)}</b></div>
+    <div class="fstat">Plan target<b>${inr(plan)}</b></div>`;
+  $('#fcNote').textContent=`Projection = current daily sales rate (₹${Math.round(dailyRate).toLocaleString('en-IN')}/day) × ${mp.daysInMonth} days. Assumes pace holds; capped at plan value. Pending order book: ${inr(pend)}.`;
+  // per-customer forecast table
+  let rows=C.map(c=>{
+    const cRate=mp.dayOfMonth>0?c.sold/mp.dayOfMonth:0;
+    const cProj=Math.min(c.plan,Math.round(cRate*mp.daysInMonth));
+    const cAtt=pctOf(cProj,c.plan);
+    return{...c,proj:cProj,att:cAtt,gap:Math.max(0,c.plan-cProj)};
+  }).sort((a,b)=>b.gap-a.gap);
+  $('#fcTable thead').innerHTML=`<tr><th>Customer</th><th class="num">Plan</th>
+    <th class="num">Sold</th><th class="num">Projected</th><th>Forecast Attainment</th><th class="num">Gap</th></tr>`;
+  $('#fcTable tbody').innerHTML=rows.map(c=>{
+    const bcls=c.att>=90?'g':c.att>=70?'a':'r';
+    return `<tr><td class="cust">${c.cust}</td>
+      <td class="num">${inr(c.plan)}</td><td class="num">${inr(c.sold)}</td>
+      <td class="num">${inr(c.proj)}</td>
+      <td><div class="prog"><div class="bar ${bcls}"><span style="width:${Math.min(100,c.att)}%"></span></div><div class="pct">${c.att}%</div></div></td>
+      <td class="num" style="color:${c.gap>0?'var(--red)':'var(--green)'};font-weight:700">${c.gap>0?inr(c.gap):'—'}</td></tr>`;
+  }).join('')||'<tr><td colspan="6" class="empty">No data.</td></tr>';
+  const tp=rows.reduce((a,c)=>a+c.plan,0),ts=rows.reduce((a,c)=>a+c.sold,0),tj=rows.reduce((a,c)=>a+c.proj,0),tg=rows.reduce((a,c)=>a+c.gap,0);
+  $('#fcTable tfoot').innerHTML=`<tr><td>TOTAL</td><td class="num">${inr(tp)}</td>
+    <td class="num">${inr(ts)}</td><td class="num">${inr(tj)}</td>
+    <td class="num">${pctOf(tj,tp)}%</td><td class="num">${inr(tg)}</td></tr>`;
+  // expected dispatch by delivery week
+  const dated=S.lines.filter(l=>l.ddate&&l.pending>0);
+  const byWeek={};
+  dated.forEach(l=>{const d=daysBetween(l.ddate,ref);
+    let key,lbl,ord;
+    if(d<0){key='overdue';lbl='Overdue';ord=-1;}
+    else{const wk=Math.floor(d/7);key='w'+wk;lbl=wk===0?'This week':wk===1?'Next week':'In '+wk+' weeks';ord=wk;}
+    if(!byWeek[key])byWeek[key]={lbl,ord,val:0};byWeek[key].val+=l.pending;});
+  const wrows=Object.values(byWeek).sort((a,b)=>a.ord-b.ord);
+  const wmax=Math.max(1,...wrows.map(r=>r.val));
+  $('#fcWeekChart').innerHTML=wrows.length?wrows.map(r=>{const w=Math.max(4,Math.round(r.val/wmax*100));
+    const bg=r.ord<0?'var(--red)':r.ord===0?'var(--amber)':'var(--accent)';
+    return `<div class="chart-row"><div class="cl">${r.lbl}</div>
+      <div class="cb"><span style="width:${w}%;background:${bg}"></span></div><div class="cv">${inr(r.val)}</div></div>`;}).join('')
+    :'<div class="empty">No dated pending deliveries.</div>';
+}
+
+/* ---- top value items ---- */
+function renderTopItems(){
+  const S=STATE;
+  if(!$('#tiCust').dataset.filled){
+    const custs=[...new Set(S.lines.map(l=>l.cust))].sort();
+    $('#tiCust').innerHTML='<option value="">All customers</option>'+custs.map(c=>`<option>${c}</option>`).join('');
+    $('#tiCust').dataset.filled='1';
+  }
+  const fc=$('#tiCust').value;
+  const pool=S.lines.filter(l=>(!fc||l.cust===fc)&&l.plan>0);
+  const top=pool.slice().sort((a,b)=>b.plan-a.plan).slice(0,10);
+  const totalPlan=pool.reduce((a,l)=>a+l.plan,0);
+  const top10Val=top.reduce((a,l)=>a+l.plan,0);
+  kpiCards('#tiKpis',[
+    {lbl:fc?'Items ('+fc+')':'Total Line Items',val:pool.length.toLocaleString('en-IN'),sub:'with order value',cls:''},
+    {lbl:'Top 10 Value',val:inr(top10Val),sub:pctOf(top10Val,totalPlan)+'% of '+(fc?'this customer':'total')+' order book',cls:'teal'},
+    {lbl:'Highest Single Item',val:inr(top[0]?.plan||0),sub:top[0]?(top[0].pname||top[0].pno):'—',cls:'purple'},
+    {lbl:'Order Book Shown',val:inr(totalPlan),sub:fc||'all customers',cls:'green'},
+  ]);
+  $('#tiTable thead').innerHTML=`<tr><th class="num">#</th><th>Customer</th><th>Part No</th>
+    <th>Part Name</th><th>Cat</th><th class="num">Sch Qty</th><th class="num">Unit Value</th>
+    <th class="num">Order Value</th><th>Share</th><th>Status</th></tr>`;
+  $('#tiTable tbody').innerHTML=top.map((l,i)=>{
+    const share=pctOf(l.plan,totalPlan);
+    const rc=i===0?'r1':i===1?'r2':i===2?'r3':'';
+    let st;if(l.done)st='<span class="badge done">Done</span>';
+    else if(l.ddate&&daysBetween(l.ddate,S.ref)<0)st='<span class="badge over">Overdue</span>';
+    else if(l.ddate&&daysBetween(l.ddate,S.ref)<=7)st='<span class="badge soon">Due soon</span>';
+    else if(l.ddate)st='<span class="badge track">Scheduled</span>';
+    else st='<span class="badge na">No date</span>';
+    const unit=l.sch>0?l.plan/l.sch:0;
+    return `<tr><td class="num"><span class="rank ${rc}">${i+1}</span></td>
+      <td class="cust">${l.cust}</td><td class="mono">${l.pno}</td>
+      <td>${l.pname||'—'}</td><td>${l.cat}</td>
+      <td class="num">${l.sch?l.sch.toLocaleString('en-IN'):'—'}</td>
+      <td class="num">${inr(unit)}</td>
+      <td class="num" style="font-weight:800">${inr(l.plan)}</td>
+      <td><div class="prog"><div class="bar"><span style="width:${Math.min(100,share)}%"></span></div><div class="pct">${share}%</div></div></td>
+      <td>${st}</td></tr>`;
+  }).join('')||'<tr><td colspan="10" class="empty">No line items with value.</td></tr>';
+  $('#tiTable tfoot').innerHTML=top.length?`<tr><td colspan="7">Top ${top.length} of ${pool.length} items</td>
+    <td class="num">${inr(top10Val)}</td><td class="num">${pctOf(top10Val,totalPlan)}%</td><td></td></tr>`:'';
+  // top item per customer
+  const byCust={};
+  S.lines.forEach(l=>{if(l.plan<=0)return;const k=l.cust;
+    if(!byCust[k])byCust[k]={cust:k,total:0,top:null,items:0};
+    byCust[k].total+=l.plan;byCust[k].items++;
+    if(!byCust[k].top||l.plan>byCust[k].top.plan)byCust[k].top=l;});
+  const crows=Object.values(byCust).sort((a,b)=>b.top.plan-a.top.plan);
+  $('#tiCustTable thead').innerHTML=`<tr><th>Customer</th><th>Top Item</th><th>Cat</th>
+    <th class="num">Item Value</th><th class="num">Cust. Order Book</th><th>Item Share</th><th class="num">Items</th></tr>`;
+  $('#tiCustTable tbody').innerHTML=crows.map(c=>{
+    const share=pctOf(c.top.plan,c.total);const bcls=share>=50?'r':share>=25?'a':'g';
+    return `<tr><td class="cust">${c.cust}</td>
+      <td>${c.top.pname||c.top.pno}<div class="sub2 mono">${c.top.pno}</div></td>
+      <td>${c.top.cat}</td>
+      <td class="num" style="font-weight:700">${inr(c.top.plan)}</td>
+      <td class="num">${inr(c.total)}</td>
+      <td><div class="prog"><div class="bar ${bcls}"><span style="width:${Math.min(100,share)}%"></span></div><div class="pct">${share}%</div></div></td>
+      <td class="num">${c.items}</td></tr>`;
+  }).join('')||'<tr><td colspan="7" class="empty">No data.</td></tr>';
+}
+
+/* ---- events ---- */
+function handleFile(file){const rd=new FileReader();rd.onload=e=>{try{
+  const parsed=parseWorkbook(new Uint8Array(e.target.result));
+  STATE=parsed;$('#odCust').dataset.filled='';$('#tiCust').dataset.filled='';
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(parsed));}catch(_){}
+  render();
+}catch(err){alert('Could not read the file:\n'+err.message);}};rd.readAsArrayBuffer(file);}
+$('#uploadBtn').onclick=()=>$('#fileInput').click();
+$('#fileInput').onchange=e=>{if(e.target.files[0])handleFile(e.target.files[0]);};
+$('#clearBtn').onclick=()=>{if(confirm('Clear saved data?')){localStorage.removeItem(STORE_KEY);STATE=null;location.reload();}};
+['dragover','dragenter'].forEach(ev=>$('#noData').addEventListener(ev,e=>{e.preventDefault();$('#noData').classList.add('hover');}));
+['dragleave','drop'].forEach(ev=>$('#noData').addEventListener(ev,e=>{e.preventDefault();$('#noData').classList.remove('hover');}));
+$('#noData').addEventListener('drop',e=>{if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+$('#noData').addEventListener('click',()=>$('#fileInput').click());
+$('#stFilter').oninput=renderStanding;
+$('#odFilter').oninput=renderOrders;$('#odCust').onchange=renderOrders;$('#odCat').onchange=renderOrders;
+$('#tiCust').onchange=renderTopItems;
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');$('#'+t.dataset.view).classList.add('active');});
+
+/* ---- auto-update from hosted sheet (GitHub Pages etc.) ---- */
+const REMOTE_FILE='latest.xlsx';      // upload your daily sheet to the repo as this name
+let remoteTag=null;
+function setAuto(txt,ok){const el=$('#mAuto');if(el)el.innerHTML='Auto: <b style="color:'+(ok?'var(--green)':'var(--muted)')+'">'+txt+'</b>';}
+async function autoLoadFromWeb(silent){
+  // only meaningful when served over http(s); on a local file:// open this quietly fails and manual upload is used
+  if(location.protocol==='file:'){if(!silent)setAuto('off (local)',false);return;}
+  try{
+    const res=await fetch(REMOTE_FILE+'?t='+Date.now(),{cache:'no-store'});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const tag=res.headers.get('ETag')||res.headers.get('Last-Modified')||'';
+    if(silent&&tag&&tag===remoteTag){setAuto(nowHM(),true);return;} // unchanged since last check
+    remoteTag=tag;
+    const buf=await res.arrayBuffer();
+    const parsed=parseWorkbook(new Uint8Array(buf));
+    STATE=parsed;$('#odCust').dataset.filled='';$('#tiCust').dataset.filled='';
+    try{localStorage.setItem(STORE_KEY,JSON.stringify(parsed));}catch(_){}
+    render();setAuto(nowHM(),true);
+  }catch(err){if(!silent){setAuto('waiting…',false);console.warn('Auto-load failed:',err.message);}}
+}
+function nowHM(){return new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
+
+/* ---- restore + start auto-update ---- */
+(function(){
+  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const p=JSON.parse(raw);
+    p.lines.forEach(l=>{l.ddate=l.ddate?new Date(l.ddate):null;});STATE=p;}}catch(_){}
+  render();
+  autoLoadFromWeb(false);                                   // initial fetch of the hosted sheet
+  setInterval(()=>autoLoadFromWeb(true),10*60*1000);        // re-check every 10 min
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoLoadFromWeb(true);});
+})();
+</script>
+</body>
+</html>
